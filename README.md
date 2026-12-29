@@ -1,6 +1,6 @@
-# Vaastu WTP
+# Vaastu and housing list prices
 
-Do buyers pay a premium for Vaastu-compliant homes? How much?
+How much more do sellers ask for homes advertised as Vaastu compliant? A mention measures marketing. Neither actual compliance nor buyer willingness to pay is observed.
 
 ## Key Findings
 
@@ -16,11 +16,13 @@ Do buyers pay a premium for Vaastu-compliant homes? How much?
 
 | Specification | N | Premium | 95% CI | Sig. |
 |--------------|---|---------|--------|------|
-| Pooled (raw) | 59,895 | +6.2% | [4.4%, 8.0%] | *** |
-| + bhk | 59,895 | +0.5% | [-0.8%, 1.7%] | n.s. |
-| + city FE | 59,895 | +5.6% | [4.4%, 6.9%] | *** |
-| + source FE | 59,895 | +15.4% | [13.9%, 16.9%] | *** |
-| + city + source FE | 59,895 | +11.5% | [10.2%, 12.9%] | *** |
+| Pooled (raw) | 38,375 | +34.7% | [32.1%, 37.3%] | *** |
+| + bhk | 38,375 | +17.3% | [15.7%, 19.0%] | *** |
+| + city FE | 38,375 | +12.4% | [10.9%, 13.8%] | *** |
+| + source FE | 38,375 | +16.7% | [15.1%, 18.3%] | *** |
+| + city + source FE | 38,375 | +13.0% | [11.6%, 14.4%] | *** |
+
+Pooling combines the three raw samples below. All adjusted pooled models include bedrooms (BHK) and omit area and bathrooms. The source-specific location models above control for both, use 35,750 complete rows altogether and compare CampusX listings within sectors. The pooled coefficient therefore answers a different question. Both tables use conventional standard errors that may understate uncertainty when listing errors are correlated.
 
 ### Specification Robustness by Source
 
@@ -40,7 +42,7 @@ Do buyers pay a premium for Vaastu-compliant homes? How much?
 | + structural | 30,981 | +7.5% | *** |
 | + city FE | 30,981 | +3.8% | *** |
 
-**Magicbricks Apartments Only** (with developer FE):
+**MagicBricks apartments, penthouses and studios with developer names** (excluding titles containing House or Villa):
 | Specification | N | Premium | Sig. |
 |--------------|---|---------|------|
 | + structural | 26,149 | +6.4% | *** |
@@ -48,7 +50,7 @@ Do buyers pay a premium for Vaastu-compliant homes? How much?
 | + developer FE | 26,149 | +3.8% | *** |
 | + city + developer FE | 26,149 | +3.0% | *** |
 
-Developer FE is only meaningful for apartments/flats (90% of MagicBricks data) since houses/villas typically don't have developers listed. Within-developer comparisons still show a significant +3% Vaastu premium.
+These models control for bedrooms, log area and bathrooms. Developer and city effects are additive. A developer can build in several neighborhoods.
 
 **Housing.com (multi-city):**
 | Specification | N | Premium | Sig. |
@@ -57,7 +59,7 @@ Developer FE is only meaningful for apartments/flats (90% of MagicBricks data) s
 | + bhk | 1,599 | +12.3% | ** |
 | + city FE | 1,596 | +5.6% | n.s. |
 
-**Key finding**: Raw correlations show 27-45% premiums, but these attenuate substantially with controls and location FE. With city/sector FE, source-specific premiums range from 2-6%. Magicbricks shows a significant +3.8% premium with city FE, and even with the most stringent within-developer comparisons (apartments only), the premium remains +3.0% (***). Pooled analysis with city + source FE yields +11.5% (***p<0.01, N=59,895).
+**Key finding**. Raw price gaps of 27–45% shrink to 2–6% after adjustment. The MagicBricks city estimate is 3.8%. Comparing listings within the same city and locality gives 0.94% (95% interval −0.85% to 2.77%, 29,403 rows). Within projects it is 0.82% (−0.13% to 1.79%, 30,981 rows). These last two intervals allow errors to be correlated within the comparison groups. Project comparisons remove shared amenities, potentially including Vaastu features.
 
 ## Data Sources
 
@@ -66,8 +68,8 @@ Developer FE is only meaningful for apartments/flats (90% of MagicBricks data) s
 - **Source**: magicbricks.com listings (apartments, houses, villas)
 - **Collected via**: `scripts/magicbricks/` 6-step pipeline (Playwright-based scraper)
 - **Cities**: Delhi-NCR, Pune, Navi Mumbai, Bangalore, Jaipur, Lucknow, Patna, Chandigarh, Rajkot
-- **Sample**: 49,845 listings (30,981 after quality filtering for analysis)
-- **Composition**: 90% apartments, 10% houses/villas
+- **Sample**: 49,845 rows, 32,940 after price and bedroom filters, 30,981 complete city-model rows representing 26,490 property IDs. Repeated rows count separately. The v1 file has no transaction-type indicator.
+- **Composition**: About 96% of city-model rows have apartment in the title.
 - **Preserves**: Raw HTML for reproducibility
 
 ### 99acres CampusX Data (`data/raw/99acres_campusx/`)
@@ -76,15 +78,15 @@ Developer FE is only meaningful for apartments/flats (90% of MagicBricks data) s
 - **Obtained via**: Public GitHub repository [campusx-official/dsmp-capstone-project](https://github.com/campusx-official/dsmp-capstone-project)
 - **Collection method**: Unknown (no documentation in source repo)
 - **Files**: `flats_cleaned.csv`, `house_cleaned.csv`, `gurgaon_properties_cleaned_v2.csv`
-- **Sample**: ~6,943 listings (Gurugram only)
+- **Sample**: 3,961 rows in the unified file (Gurugram only). The separate detailed analysis uses the third file to add controls.
 
 ### 99acres Kaggle Data (`data/raw/99acres_kaggle/`)
 
 - **Source**: 99acres.com listings
 - **Obtained via**: Kaggle dataset [arvanshul/real-estate-dataset-99acres](https://www.kaggle.com/datasets/arvanshul/real-estate-dataset-99acres)
 - **Cities**: Gurgaon, Mumbai, Hyderabad, Kolkata
-- **Sample**: ~38,000 listings (~21,512 after filtering)
-- **Limitation**: Excluded from vaastu analysis. Features/amenities stored as numeric codes without decoder; vaastu detectable only in free-text descriptions (~5.5% rate vs ~50% in comparable 99acres data from CampusX)
+- **Sample**: 38,502 rows (21,499 after filtering)
+- **Limitation**: Excluded from vaastu analysis. The harmonization script searches for mentions in text without decoding numeric amenities. The bundled amenities codebook combines Feng Shui and Vaastu under one label.
 
 ### 99acres Multi-City Data (`data/raw/99acres/<city>/`)
 
@@ -195,7 +197,7 @@ tests/                           # Unit tests
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.12+
 - [uv](https://github.com/astral-sh/uv) package manager
 
 ### Installation
@@ -230,10 +232,12 @@ uv run python scripts/housingcom/04_parse.py --city mumbai
 
 ### Analysis
 
+These commands use the included files and need no collection step. The first rebuilds the detailed CampusX results. The second rebuilds the source and pooled tables, figure, JSON and manuscript macros. The developer comparison is separate.
+
 ```bash
-uv run python scripts/04_analyze_magicbricks.py
-uv run python scripts/04_analyze_housingcom.py
+uv run python scripts/02_analyze.py --mode legacy_gurugram
 uv run python scripts/05_analyze_by_source.py
+cd ms && latexmk -pdf vaastu_wtp_ms.tex
 ```
 
 ## Caveats
@@ -241,4 +245,4 @@ uv run python scripts/05_analyze_by_source.py
 - List prices, not transaction prices
 - Vaastu = text mention, not structural certification
 - Within-sector support for houses is thin
-- Kaggle data excluded from Vaastu analysis: features stored as numeric codes without decoder; Vaastu detectable only in free-text descriptions (~5% vs ~50% true rate)
+- The pooled sample excludes Kaggle and the small 99acres scraper sample.

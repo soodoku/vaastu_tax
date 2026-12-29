@@ -39,6 +39,9 @@ except ImportError:
     plt = None
 
 
+SOURCES = ("campusx", "magicbricks", "housingcom")
+
+
 def project_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
@@ -163,12 +166,10 @@ def prepare_data(df: pd.DataFrame) -> pd.DataFrame:
     df["bathrooms"] = pd.to_numeric(df["bathrooms"], errors="coerce")
     df["balconies"] = pd.to_numeric(df["balconies"], errors="coerce")
 
-    if "floor_number" in df.columns:
-        df["floor"] = pd.to_numeric(df["floor_number"], errors="coerce")
-    elif "floor_no" in df.columns:
-        df["floor"] = pd.to_numeric(df["floor_no"], errors="coerce")
-    else:
-        df["floor"] = np.nan
+    df["floor"] = np.nan
+    for field in ("floor_number", "floor_no"):
+        if field in df:
+            df["floor"] = df["floor"].fillna(pd.to_numeric(df[field], errors="coerce"))
 
     if "property_age" in df.columns:
         age_map = {
@@ -198,7 +199,7 @@ def prepare_data(df: pd.DataFrame) -> pd.DataFrame:
 
     n_end = len(df)
     if n_start - n_end > 0:
-        print(f"  (filtered {n_start - n_end} rows with invalid price/bhk)")
+        print(f"  (filtered {n_start - n_end} rows across all quality filters)")
 
     return df
 
@@ -278,6 +279,39 @@ def run_regression(df: pd.DataFrame, formula: str, source_name: str) -> dict | N
         "r2_adj": float(model.rsquared_adj),
         "formula": formula,
     }
+
+
+def within_location(df: pd.DataFrame, keys: list[str], label: str) -> dict:
+    """Absorb thousands of location indicators without a dense dummy matrix."""
+    cols = ["ln_price", "vaastu_mentioned", "bhk", "ln_area", "bathrooms"]
+    sample = df.dropna(subset=keys + cols)
+    groups = sample.groupby(keys).ngroup()
+    x = sample[cols].astype(float)
+    x = x - x.groupby(groups).transform("mean")
+    formula = "ln_price ~ 0 + vaastu_mentioned + bhk + ln_area + bathrooms"
+    model = smf.ols(formula, data=x).fit(
+        cov_type="cluster", cov_kwds={"groups": groups}
+    )
+    term = "vaastu_mentioned"
+    low, high = model.conf_int().loc[term]
+    coef = model.params[term]
+    return dict(
+        source="magicbricks",
+        spec_name=label,
+        n=len(sample),
+        groups=groups.nunique(),
+        coef=float(coef),
+        se=float(model.bse[term]),
+        pval=float(model.pvalues[term]),
+        ci_low=float(low),
+        ci_high=float(high),
+        pct_effect=float(100 * np.expm1(coef)),
+        pct_ci_low=float(100 * np.expm1(low)),
+        pct_ci_high=float(100 * np.expm1(high)),
+        formula=formula,
+        cluster_keys=keys,
+        within_r2=float(model.rsquared),
+    )
 
 
 def run_source_analysis(df: pd.DataFrame, source_name: str) -> list[dict]:
@@ -388,16 +422,6 @@ def run_source_analysis(df: pd.DataFrame, source_name: str) -> list[dict]:
         )
         specs.append(("+ city FE", f"{base} + C(city)"))
 
-    if source_name == "magicbricks" and has_locality:
-        base = (
-            "ln_price ~ vaastu_mentioned + bhk + ln_area + bathrooms"
-            if (has_bhk and has_area and has_bath)
-            else "ln_price ~ vaastu_mentioned + bhk"
-            if has_bhk
-            else "ln_price ~ vaastu_mentioned"
-        )
-        specs.append(("+ locality FE", f"{base} + C(locality)"))
-
     feat_cols = [c for c in source_df.columns if c.startswith("feat_")]
     if feat_cols and has_bhk and has_area:
         feat_formula = " + ".join(feat_cols)
@@ -415,13 +439,23 @@ def run_source_analysis(df: pd.DataFrame, source_name: str) -> list[dict]:
             results.append(result)
             print(f"    {spec_name}: coef={result['coef']:.4f}, n={result['n']}")
 
+    if source_name == "magicbricks" and has_city and has_area and has_bath and has_bhk:
+        if has_locality:
+            results.append(
+                within_location(source_df, ["city", "locality"], "+ locality FE")
+            )
+        if "project_id" in source_df and source_df.project_id.nunique() > 1:
+            results.append(
+                within_location(source_df, ["city", "project_id"], "+ project FE")
+            )
     return results
 
 
 def run_aggregate_analysis(df: pd.DataFrame) -> list[dict]:
     """Run pooled analysis with source fixed effects."""
     results = []
-    agg_df = prepare_data(df)
+    agg_df = prepare_data(df[df.source.isin(SOURCES)])
+    agg_df["city"] = agg_df.city.str.strip().str.casefold()
 
     specs = [
         ("pooled_raw", "ln_price ~ vaastu_mentioned"),
@@ -446,13 +480,19 @@ def run_aggregate_analysis(df: pd.DataFrame) -> list[dict]:
 
 def generate_latex_table(results: list[dict], output_path: Path, title: str) -> None:
     """Generate LaTeX table from regression results."""
+    if not results:
+        raise ValueError(f"No estimates for {title}")
     lines = [
         r"\begin{table}[htbp]",
         r"\centering",
         f"\\caption{{{title}}}",
+        r"\label{tab:by-source}"
+        if results[0]["source"] != "aggregate"
+        else r"\label{tab:aggregate}",
+        r"\footnotesize\setlength{\tabcolsep}{3pt}",
         r"\begin{tabular}{lcccccc}",
         r"\toprule",
-        r"Source & Spec & N & Coef & SE & 95\% CI & \% Effect \\",
+        r"Source & Spec & N & Coef & SE & 95\% CI & \% gap \\",
         r"\midrule",
     ]
 
@@ -467,8 +507,9 @@ def generate_latex_table(results: list[dict], output_path: Path, title: str) -> 
         elif r["pval"] < 0.1:
             stars = "*"
 
+        spec = r.get("spec_name", "").replace("_", " ")
         lines.append(
-            f"{r['source']} & {r.get('spec_name', '')} & {r['n']:,} & "
+            f"{r['source']} & {spec} & {r['n']:,} & "
             f"{r['coef']:.4f}{stars} & ({r['se']:.4f}) & {ci} & {pct} \\\\"
         )
 
@@ -476,11 +517,13 @@ def generate_latex_table(results: list[dict], output_path: Path, title: str) -> 
         [
             r"\bottomrule",
             r"\end{tabular}",
-            r"\begin{tablenotes}",
-            r"\small",
-            r"\item Note: * p<0.1, ** p<0.05, *** p<0.01. Dependent variable is ln(price in crore).",
-            r"\item \% Effect shows the percentage change in price for Vaastu-mentioned properties.",
-            r"\end{tablenotes}",
+            r"\par\smallskip\begin{minipage}{0.95\linewidth}\footnotesize",
+            r"Dependent variable: log asking price in crore. Intervals are in log points. The last column gives $100(\exp(\hat\beta)-1)$. "
+            r"$^*p<0.1$, $^{**}p<0.05$, $^{***}p<0.01$.",
+            r"Standard errors are conventional except for locality and project models, clustered at the corresponding level within city."
+            if results[0]["source"] != "aggregate"
+            else r"Standard errors are conventional. All adjusted models include BHK.",
+            r"\end{minipage}",
             r"\end{table}",
         ]
     )
@@ -489,30 +532,32 @@ def generate_latex_table(results: list[dict], output_path: Path, title: str) -> 
     output_path.write_text("\n".join(lines))
 
 
+def write_source_macros(results: list[dict], path: Path) -> None:
+    lines = []
+    for row in results:
+        name = {
+            "+ sector FE": "Adjusted",
+            "+ city FE": "Adjusted",
+            "raw": "Raw",
+            "+ locality FE": "Locality",
+            "+ project FE": "Project",
+        }.get(row["spec_name"])
+        if name:
+            prefix = row["source"].capitalize() + name
+            lines.append(rf"\newcommand{{\{prefix}N}}{{{row['n']:,}}}")
+            lines.append(rf"\newcommand{{\{prefix}Pct}}{{{row['pct_effect']:.1f}\%}}")
+    path.write_text("\n".join(lines) + "\n")
+
+
 def generate_forest_plot(results: list[dict], output_path: Path) -> None:
     """Generate forest plot of coefficients by source."""
     if plt is None:
         print("  matplotlib not available, skipping forest plot")
         return
 
-    # Pick one FE result per source (prefer most stringent: locality > sector > city)
-    fe_priority = {"+ locality FE": 0, "+ sector FE": 1, "+ city FE": 2}
-    source_best = {}
-    for r in results:
-        spec = r.get("spec_name", "")
-        if spec not in fe_priority:
-            continue
-        source = r["source"]
-        if source not in source_best or fe_priority[spec] < fe_priority.get(
-            source_best[source].get("spec_name"), 99
-        ):
-            source_best[source] = r
-
-    main_results = list(source_best.values())
-    if not main_results:
-        main_results = [r for r in results if r.get("spec_name") == "+ bhk"]
-    if not main_results:
-        main_results = results[-1:] if results else []
+    main_results = [
+        r for r in results if r["spec_name"] in {"+ sector FE", "+ city FE"}
+    ]
 
     if not main_results:
         print("  No results for forest plot")
@@ -620,9 +665,9 @@ def main() -> None:
     all_results = []
 
     print("\n=== Source-Specific Analysis ===")
-    excluded_sources = {"kaggle_arvanshul"}
+
     for source in df["source"].unique():
-        if source in excluded_sources:
+        if source not in SOURCES:
             print(f"\n{source}: excluded from analysis")
             continue
         source_df = df[df["source"] == source]
@@ -648,6 +693,7 @@ def main() -> None:
     generate_latex_table(
         agg_only, tex_dir / "tab_aggregate_coef.tex", "Aggregate Vaastu Premium"
     )
+    write_source_macros(source_results, tex_dir / "source_macros.tex")
     generate_forest_plot(source_results, figs_dir / "coef_by_source.png")
 
     output = {

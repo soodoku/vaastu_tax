@@ -19,6 +19,7 @@
 \setlength{\parskip}{0.5em}
 
 \input{../tabs/results_macros.tex}
+\input{../tabs/source_macros.tex}
 
 \title{Valuing Vaastu:\\Hedonic Evidence from Indian Housing Listings}
 \author{Gaurav Sood}
@@ -28,7 +29,7 @@
 \maketitle
 
 \begin{abstract}
-This paper estimates willingness to pay (WTP) for Vaastu compliance in Indian residential real estate using three independent data sources: a public Gurgaon dataset (CampusX, N=3,887), scraped MagicBricks listings from multiple cities (N=28,620), and scraped Housing.com independent houses from seven cities (N=1,660). Across all three sources, raw Vaastu premia are large (26--45\%) but shrink dramatically with controls. In specifications with location fixed effects, the estimated premia range from 3.9\% (MagicBricks) to 16.8\% (Housing.com), with CampusX at 6.3\%. The consistency of the pattern---large raw effects collapsing with controls---suggests that Vaastu mentions correlate with unobserved quality and location, but a modest residual premium persists. The estimates identify capitalization of marketed Vaastu compliance into list prices, not transaction prices, and should be interpreted as a disciplined first-pass rather than definitive welfare analysis.
+Do sellers ask more for homes advertised as Vaastu compliant? We compare listings that mention Vaastu with those that do not. After adjusting for bedrooms, area, bathrooms and location, the asking price differences are \CampusxAdjustedPct{} for CampusX, \MagicbricksAdjustedPct{} for MagicBricks and \HousingcomAdjustedPct{} for Housing.com. Only the MagicBricks city comparison excludes zero at the 95\% level. Within projects on MagicBricks the estimate falls to \MagicbricksProjectPct{} and the interval includes zero. Listing data alone cannot tell us how much buyers would pay for compliance.
 \end{abstract}
 
 \section{Introduction}
@@ -37,7 +38,7 @@ There is a decent literature on superstition and housing, but most of it is abou
 
 The Vaastu question is similar in spirit but not identical in content. Vaastu can matter through beliefs about auspicious layout, entrances, room placement, plot shape, and directional alignment. In principle, those beliefs should capitalize into housing prices if buyers care and if sellers can credibly market compliance. The problem is that clean, mainstream-economics evidence on Vaastu is thin. This note treats the issue as a revealed-preference measurement problem: can public listing data support a credible first-pass estimate of Vaastu WTP, and what exactly would that estimate mean?
 
-The main finding is that the average Vaastu premium shrinks substantially once structural controls and location fixed effects are included, but a modest positive premium persists across all three data sources examined here.
+The raw asking price difference shrinks substantially once structural controls and location fixed effects are included. On MagicBricks the choice of location matters even when we hold the sample fixed.
 
 \section{Related literature}
 
@@ -49,13 +50,13 @@ What this literature does \emph{not} provide is a direct Vaastu estimate in Indi
 
 \section{Data}
 
-The analysis draws on three independent data sources covering Indian housing listings.
+The analysis draws on three data sources covering Indian housing listings.
 
-\textbf{CampusX (Gurgaon).} A public GitHub repository containing cleaned Gurgaon listing files for flats and independent houses \citep{campusx_dsmp_capstone}. The sample contains 3,887 listings. This source has the highest Vaastu mention rate (approximately 53\%), likely because the dataset was curated for a data science exercise that may have over-sampled listings with rich feature fields.
+\textbf{CampusX (Gurgaon).} A public GitHub repository contains cleaned Gurgaon listing files for flats and independent houses \citep{campusx_dsmp_capstone}. The by-source analysis uses \CampusxRawN{} rows in the raw comparison and \CampusxAdjustedN{} with complete controls and sector information.
 
-\textbf{MagicBricks (multi-city).} Scraped listings from MagicBricks covering multiple Indian cities. The sample contains 28,620 listings. Vaastu is coded from listing text and feature fields. This is the largest of the three sources and provides the broadest geographic coverage.
+\textbf{MagicBricks (multi-city).} The raw comparison uses \MagicbricksRawN{} rows. The city model uses \MagicbricksAdjustedN{} rows across 16 city labels, with 26,490 distinct property IDs. Each row has equal weight, so repeated IDs receive more weight. The archived export lacks a transaction-type field. Price filters remove many implausibly low prices but cannot verify sale status.
 
-\textbf{Housing.com (multi-city).} Scraped independent-house listings from seven Indian cities: Mumbai, Bangalore, Chennai, Pune, Hyderabad, and others. The sample contains 1,660 listings with a Vaastu mention rate of approximately 16\%, the lowest of the three sources.
+\textbf{Housing.com (multi-city).} The raw comparison uses \HousingcomRawN{} independent-house listings. The city model uses \HousingcomAdjustedN{} rows, of which 261 mention Vaastu. Seven cities contribute multiple observations. An eighth, Ahmedabad, contributes one and hence no within-city variation.
 
 Across all sources, Vaastu is coded as an indicator for whether the listing's feature field or free-text description mentions \emph{Vaastu} or \emph{Vastu}. This is intentionally conservative and transparent. It is also noisy: absence of a Vaastu mention does not prove non-compliance, and the decision to advertise Vaastu may itself be strategic. The indicator should be interpreted as a marketed-Vaastu attribute, not as a structural engineering audit of the underlying property.
 
@@ -67,34 +68,34 @@ The main estimating equation is a standard log-price hedonic specification:
 \end{equation}
 where $P_i$ is the list price of listing $i$, $V_i$ is the Vaastu indicator, $X_i$ contains structural and quality controls, and $\delta_j$ denotes location fixed effects (sector for CampusX, city for MagicBricks and Housing.com).
 
-The baseline controls include log area, bedrooms/BHK, and additional structural controls where available (bathrooms, balconies, floor, age/possession status, facing, furnishing). The preferred specification uses location fixed effects so that identification comes from within-location comparisons rather than from raw cross-neighborhood differences.
+For the by-source location comparisons we control for log area, bedrooms (BHK) and bathrooms. The full-controls rows instead add available property and seller characteristics to these three controls without location effects. The rows need not use the same sample. We retain prices from 0.1 to 100 crore, one to ten bedrooms and, where observed, prices per square foot from 1,000 to 100,000 rupees.
 
-This design identifies a capitalization effect under strong assumptions. The usual gremlins remain alive and chewing on the wiring: omitted design attributes, selective marketing of Vaastu, and the fact that list prices are not transaction prices. The results should therefore be read as a disciplined prototype rather than as the last word.
+The usual gremlins remain alive and chewing on the wiring: omitted design attributes, selective marketing of Vaastu, and the fact that list prices are not transaction prices. We interpret the estimates as conditional differences in asking prices.
 
 \section{Results}
 
 \subsection{By-source analysis}
 
-Table~\ref{tab:by-source} reports the hedonic progression for each data source separately. The pattern is strikingly consistent across sources: raw Vaastu premia are large (26--45\%), then collapse as controls are added.
+Table~\ref{tab:by-source} reports the hedonic regressions for each data source separately. The percentage differences compare geometric mean asking prices.
 
 \input{../tabs/tab_by_source_coefs.tex}
 
-For CampusX, the raw difference is 45.1\%, which falls to 6.3\% with sector fixed effects. For MagicBricks, the raw difference is 26.2\%, falling to 3.9\% with city fixed effects. For Housing.com, the raw difference is 26.1\%, and the city-FE estimate is 16.8\%.
+For CampusX, the raw difference is \CampusxRawPct{}, which falls to \CampusxAdjustedPct{} with structural controls and sector fixed effects. For MagicBricks the corresponding figures are \MagicbricksRawPct{} and \MagicbricksAdjustedPct{} with city fixed effects. For Housing.com they are \HousingcomRawPct{} and \HousingcomAdjustedPct{}. The conventional 95\% intervals for CampusX and Housing.com include zero.
 
-Figure~\ref{fig:coefs-by-source} visualizes the coefficient path. The comedy of omitted variables is visible to the naked eye: raw estimates are large, then collapse as controls stop free-riding on location and quality.
+Figure~\ref{fig:coefs-by-source} compares the sector and city coefficients. Conventional intervals treat listing errors as independent and may overstate precision when listings share a project or property ID.
 
 \begin{figure}[!htbp]
     \centering
     \includegraphics[width=0.92\linewidth]{../figs/coef_by_source.png}
-    \caption{Coefficient path for the Vaastu indicator across specifications, by data source.}
+    \caption{Vaastu coefficients and conventional 95\% intervals with sector (CampusX) or city fixed effects.}
     \label{fig:coefs-by-source}
 \end{figure}
 
-The Housing.com estimate is notably larger (16.8\%) than the other two sources. This may reflect the smaller sample size, the restriction to independent houses (where Vaastu compliance is more feasible than in flats), or city-specific heterogeneity. With only 1,660 observations and a 16\% Vaastu mention rate, the Housing.com estimates are less precise.
+On MagicBricks, comparing listings within the same city and locality gives \MagicbricksLocalityPct{} on \MagicbricksLocalityN{} rows with locality information. Comparing within projects on the full city sample gives \MagicbricksProjectPct{} (project-clustered 95\% interval from $-$0.13\% to 1.79\%). Of 5,813 projects, 2,276 have listings both with and without a mention. Keeping only the first eligible row per property ID in export order gives 3.82\% within cities and 0.72\% within projects. The project comparison removes differences in shared amenities, including any project-wide Vaastu attributes.
 
 \subsection{CampusX deep-dive}
 
-Table~\ref{tab:average-models} shows the detailed hedonic progression for the CampusX data, which permits finer-grained controls. The raw difference is 45.3\%. Adding structural controls (area, bedrooms, bathrooms, balconies, floor, age) reduces the estimate to 15.4\%. Adding quality and room controls brings it to 6.8\%. In the preferred specification with sector fixed effects, the average Vaastu premium is 2.7\% with a 95\% confidence interval from $-$0.9\% to 6.4\%. That average effect is not estimated precisely enough to rule out a near-zero premium.
+Table~\ref{tab:average-models} shows the detailed hedonic progression for the CampusX data, which permits finer-grained controls. This separate analysis uses \TotalListings{} rows before adjustment, fills missing sectors from listing locations and caps extreme prices and areas. Standard errors are clustered by sector. The raw difference is 45.3\%. Adding structural controls (area, bedrooms, bathrooms, balconies, floor, age) reduces the estimate to 15.4\%. Adding quality and room controls brings it to 6.8\%. In the preferred specification with sector fixed effects, the average Vaastu premium is 2.7\% with a 95\% confidence interval from $-$0.9\% to 6.4\%. That average effect is not estimated precisely enough to rule out a near-zero premium.
 
 \input{../tabs/tab_average_models.tex}
 
@@ -106,15 +107,15 @@ A nearest-neighbor matching exercise within sector and property type using the C
 
 \section{What this does and does not say about welfare}
 
-A first-stage hedonic estimate is not the same thing as a complete welfare analysis. What the preferred specifications identify is the capitalization of a marketed Vaastu attribute into list prices. In a fixed-stock market, much of that premium can represent a transfer into seller surplus rather than a deadweight loss. To move from capitalization to full welfare, one would want either a second-stage Rosen-style demand recovery, a quasi-experiment that shifts Vaastu salience or supply, or richer transaction data that support a more explicit structural or reduced-form welfare exercise.
+A first-stage hedonic estimate is not the same thing as a complete welfare analysis. An asking price difference could reflect seller expectations or differences in the homes advertised. In a fixed-stock market, much of an actual transaction premium can represent a transfer into seller surplus rather than a deadweight loss. To move from capitalization to full welfare, one would want either a second-stage Rosen-style demand recovery, a quasi-experiment that shifts Vaastu salience or supply, or richer transaction data that support a more explicit structural or reduced-form welfare exercise.
 
-There are also measurement limits. List prices are not transaction prices. Vaastu mentions are selectively marketed. Absence of the label is not the same as non-compliance. Some directional or layout attributes correlated with Vaastu may be only partially observed. So the correct interpretation is modest: the package estimates WTP for \emph{marketed Vaastu compliance in listings}, not an engineering-certified Vaastu treatment effect.
+There are also measurement limits. List prices are not transaction prices. Vaastu mentions are selectively marketed. Absence of the label is not the same as non-compliance. Some directional or layout attributes correlated with Vaastu may be only partially observed. Neither buyer willingness to pay nor compliance is directly observed.
 
 \section{Conclusion}
 
-This paper shows that a Vaastu WTP estimate is feasible with listing data from multiple sources, and the estimates are remarkably consistent in their qualitative pattern. Across three independent data sources---CampusX (Gurgaon), MagicBricks (multi-city), and Housing.com (multi-city)---raw Vaastu premia are large but shrink dramatically with controls. In specifications with location fixed effects, the estimated premia range from 3.9\% to 16.8\%, with the preferred CampusX estimate at 6.3\%.
+Across three sources, homes advertised with Vaastu mentions carry higher asking prices on average. Structural and location controls reduce these gaps substantially. The largest sample, MagicBricks, gives a \MagicbricksAdjustedPct{} difference within cities and a \MagicbricksProjectPct{} difference within projects.
 
-The consistency suggests that Vaastu mentions correlate strongly with unobserved quality and desirable locations, but a modest residual premium persists. Whether that residual reflects true Vaastu preferences, remaining omitted variables, or strategic marketing remains an open question.
+Whether the residual reflects true Vaastu preferences, remaining omitted variables, or strategic marketing remains an open question.
 
 The design is reproducible, transparent, and expandable. It is not, however, the final causal or welfare word. To get there, the research agenda needs tighter measurement of Vaastu-relevant design attributes and preferably transaction data.
 

@@ -156,7 +156,7 @@ def safe_float(value) -> float | None:
         return None
     try:
         return float(value)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
 
 
@@ -165,7 +165,7 @@ def safe_int(value) -> int | None:
         return None
     try:
         return int(value)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
 
 
@@ -315,7 +315,7 @@ def extract_listing_from_individual_page(
             lat_str, lon_str = str(coords).split(",")
             latitude = float(lat_str)
             longitude = float(lon_str)
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             pass
 
     if latitude is None:

@@ -322,7 +322,7 @@ def normalize_price_to_crore(price: float | None) -> float | None:
         return None
     try:
         price = float(price)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
     if price <= 0:
         return None
